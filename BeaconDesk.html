@@ -1,0 +1,470 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>BeaconDesk</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: sticky top bar with role-aware tabs; one centered work column; ticket detail is a two-column page (case notes left, requester + timeline right). */
+:root{
+  --bg:#EDF1F4; --surface:#FFFFFF; --surface-2:#F5F8FA; --ink:#0D1B26; --ink-2:#4A5B6A; --line:#D5DDE4;
+  --brand:#0B4F63; --brand-ink:#FFFFFF; --beam:#E9A400; --focus:#1B7FA0; --danger:#B3261E;
+  --s-pending:#546577; --s-opened:#1D5FD1; --s-progress:#6B3FC4; --s-hold:#B5480B; --s-resolved:#17753F;
+  --f-display:'Space Grotesk',system-ui,sans-serif; --f-body:'Inter',system-ui,sans-serif; --f-mono:'IBM Plex Mono',ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0A141C; --surface:#111F2A; --surface-2:#172836; --ink:#E6EEF4; --ink-2:#9FB2C1; --line:#25394A;
+  --brand:#46B8D4; --brand-ink:#04222B; --beam:#F5B731; --focus:#6CC8E0; --danger:#F2877F;
+  --s-pending:#9DB0C2; --s-opened:#6FA3FF; --s-progress:#B497FF; --s-hold:#FF9A5C; --s-resolved:#4FD28B; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0A141C; --surface:#111F2A; --surface-2:#172836; --ink:#E6EEF4; --ink-2:#9FB2C1; --line:#25394A;
+  --brand:#46B8D4; --brand-ink:#04222B; --beam:#F5B731; --focus:#6CC8E0; --danger:#F2877F;
+  --s-pending:#9DB0C2; --s-opened:#6FA3FF; --s-progress:#B497FF; --s-hold:#FF9A5C; --s-resolved:#4FD28B; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:14.5px;line-height:1.5;margin:0}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--surface)}
+h1,h2,h3{font-family:var(--f-display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+h2{font-size:1.45rem;line-height:1.2} h3{font-size:1.05rem}
+.wrap{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--surface);border-bottom:1px solid var(--line)}
+.bar{display:flex;align-items:center;gap:16px;padding-block:10px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:9px;font-family:var(--f-display);font-weight:700;font-size:1.2rem}
+.brand svg{width:26px;height:26px;color:var(--brand)}
+.who{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:13px;color:var(--ink-2)}
+.role{font-size:11px;letter-spacing:.06em;text-transform:uppercase;font-weight:600;padding:3px 8px;border-radius:5px;background:var(--surface-2);border:1px solid var(--line);color:var(--ink)}
+.role.adm{background:var(--beam);border-color:var(--beam);color:#2A1E00}
+nav.tabs{display:flex;gap:4px;overflow-x:auto;padding-bottom:0;scrollbar-width:thin}
+nav.tabs button{background:none;border:0;border-bottom:3px solid transparent;color:var(--ink-2);font:600 14px var(--f-body);padding:10px 12px;cursor:pointer;white-space:nowrap}
+nav.tabs button[aria-current="page"]{color:var(--ink);border-bottom-color:var(--beam)}
+nav.tabs .n{display:inline-block;min-width:18px;padding:0 5px;margin-left:6px;border-radius:9px;background:var(--beam);color:#2A1E00;font-size:11px;text-align:center}
+main{padding-block:24px 64px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:20px}
+.stack{display:flex;flex-direction:column;gap:18px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.muted{color:var(--ink-2)} .small{font-size:12.5px}
+.ref{font-family:var(--f-mono);font-size:12.5px;color:var(--ink-2)}
+label.l{display:block;font-weight:600;font-size:13px;margin-bottom:5px}
+.hint{font-weight:400;color:var(--ink-2);font-size:12.5px}
+input[type=text],select,textarea{width:100%;font:inherit;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:7px;padding:9px 11px}
+textarea{min-height:96px;resize:vertical}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+@media(max-width:640px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.cat{position:relative}
+.cat input{position:absolute;opacity:0;inset:0;cursor:pointer;margin:0}
+.cat span{display:block;border:1px solid var(--line);background:var(--surface-2);border-radius:8px;padding:10px 12px;font-weight:500}
+.cat input:checked+span{border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand);background:var(--surface)}
+.cat input:focus-visible+span{outline:2px solid var(--focus);outline-offset:2px}
+.btn{font:600 14px var(--f-body);border-radius:7px;padding:9px 16px;border:1px solid var(--brand);background:var(--brand);color:var(--brand-ink);cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.warn{background:transparent;color:var(--danger);border-color:var(--danger)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.sm{padding:5px 11px;font-size:13px}
+.link{background:none;border:0;color:var(--brand);font:600 13.5px var(--f-body);cursor:pointer;padding:0}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;white-space:nowrap;color:var(--c);background:color-mix(in srgb,var(--c) 13%,transparent);border:1px solid color-mix(in srgb,var(--c) 38%,transparent)}
+.s-pending{--c:var(--s-pending)} .s-opened{--c:var(--s-opened)} .s-progress{--c:var(--s-progress)} .s-hold{--c:var(--s-hold)} .s-resolved{--c:var(--s-resolved)}
+.s-appeal{--c:var(--beam);color:var(--ink)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{font:500 13px var(--f-body);border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:6px 12px;cursor:pointer;display:flex;gap:8px;align-items:center}
+.chip b{font-family:var(--f-mono);font-weight:500;color:var(--ink-2)}
+.chip[aria-pressed="true"]{border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--c)}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:720px}
+th{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--surface-2);font-weight:600}
+td{padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+tr[data-id]{cursor:pointer} tr[data-id]:hover td{background:var(--surface-2)} tbody tr:last-child td{border-bottom:0}
+td .sub{font-size:12.5px;color:var(--ink-2)}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.empty{padding:40px 20px;text-align:center;color:var(--ink-2)}
+.empty b{display:block;color:var(--ink);font-family:var(--f-display);font-size:1.05rem;margin-bottom:4px}
+.dhead{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.dgrid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;align-items:start}
+@media(max-width:860px){.dgrid{grid-template-columns:minmax(0,1fr)}}
+dl{margin:0;display:grid;grid-template-columns:100px minmax(0,1fr);gap:7px 10px;font-size:13.5px}
+dt{color:var(--ink-2)} dd{margin:0;overflow-wrap:anywhere}
+.pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.tl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:14px}
+.tl li{display:grid;grid-template-columns:14px minmax(0,1fr);gap:10px}
+.tl .dot{margin-top:5px}
+.tl .t{font-size:12.5px;color:var(--ink-2)}
+.tip{border-left:4px solid var(--beam);background:var(--surface-2);padding:12px 14px;border-radius:0 8px 8px 0}
+.res h4{margin:14px 0 2px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2)}
+.appeal{border:1px solid var(--line);border-radius:8px;padding:14px;background:var(--surface-2)}
+.verdict{font-size:12px;font-weight:600;padding:1px 7px;border-radius:4px}
+.v-valid{background:color-mix(in srgb,var(--s-resolved) 18%,transparent);color:var(--s-resolved)}
+.v-invalid{background:color-mix(in srgb,var(--danger) 16%,transparent);color:var(--danger)}
+.perms{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px}
+.chk{display:flex;gap:9px;align-items:flex-start;font-size:13.5px}
+.chk input{margin-top:3px;accent-color:var(--brand)}
+.admrow{display:flex;flex-direction:column;gap:12px}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;z-index:40;max-width:90vw;font-weight:500}
+#toast.err{background:var(--danger);color:#fff}
+@media (prefers-reduced-motion:no-preference){.panel{animation:rise .18s ease-out}@keyframes rise{from{opacity:.4;transform:translateY(4px)}}}
+</style>
+
+<header class="top"><div class="wrap"><div class="bar">
+  <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="18" r="5" fill="var(--beam)"/><path d="M16 4v4M5 8l3 3M27 8l-3 3M4 18h4M24 18h4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/><path d="M9 29h14l-2-6h-10z" fill="currentColor"/></svg>BeaconDesk</div>
+  <div class="who" id="who"></div></div>
+  <nav class="tabs" id="nav" aria-label="Sections"></nav></div></header>
+<div class="wrap"><main id="main"><div class="panel empty"><b>Loading BeaconDesk</b>Connecting to the ticket store.</div></main></div>
+<div id="toast" role="status" hidden></div>
+
+<script>
+const STATUSES=[['pending','Pending'],['opened','Opened'],['progress','In progress'],['hold','Hold'],['resolved','Resolved']];
+const SL=Object.fromEntries(STATUSES);
+const CATS=[['software','Software issue'],['hardware','Hardware issue'],['pr','Purchase request (PR)'],['auth','Authentication request'],['other','Other']];
+const CL=Object.fromEntries(CATS);
+const PERMS=[['status','Change ticket status'],['resolve','Write resolution notes and prevention tips'],['appeals','Judge and decide reopen appeals'],['team','Create and manage other admins']];
+const PRESETS={agent:['status','resolve'],senior:['status','resolve','appeals'],lead:['status','resolve','appeals','team']};
+const S={db:null,user:null,me:{id:null,name:''},owner:false,tickets:[],admins:[],names:{},view:null,sel:null,f:{status:'all',cat:'all',q:''},drafts:{},profile:{},gotT:false,gotA:false,err:'',pending:false,pick:null,results:[],people:[],gotP:false,seen:null};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=iso=>{try{return new Date(iso).toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})}catch(e){return ''}};
+const dv=(k,d='')=>k in S.drafts?S.drafts[k]:d;
+const adminDoc=()=>S.admins.find(a=>a.id===S.me.id)||null;
+const isAdmin=()=>S.owner||!!adminDoc();
+const person=()=>S.people.find(p=>p.id===S.me.id)||null;
+const can=p=>S.owner||!!(adminDoc()&&adminDoc().perms&&adminDoc().perms[p]);
+const pill=s=>`<span class="pill s-${esc(s)}">${esc(SL[s]||s)}</span>`;
+const lastAppeal=t=>(t.appeals||[]).slice(-1)[0];
+const hasPending=t=>{const a=lastAppeal(t);return !!a&&a.status==='pending'};
+const nameOf=(id,t)=>t&&id===t.createdBy?t.name:(id===S.me.id?(S.me.name||'You'):(S.names[id]||'IT staff'));
+const get=id=>S.tickets.find(t=>t.id===id);
+const nowISO=()=>new Date().toISOString();
+let tt;
+function toast(m,err){const e=$('#toast');e.textContent=m;e.className=err?'err':'';e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,3800)}
+try{S.profile=JSON.parse(localStorage.getItem('beacondesk.profile')||'{}')||{}}catch(e){S.profile={}}
+
+async function loadNames(){
+  if(!S.user)return;
+  const ids=new Set();
+  S.tickets.forEach(t=>{ids.add(t.createdBy);(t.history||[]).forEach(h=>ids.add(h.by));if(t.resolution)ids.add(t.resolution.by);(t.appeals||[]).forEach(a=>{ids.add(a.by);ids.add(a.decidedBy);(a.judgments||[]).forEach(j=>ids.add(j.by))})});
+  S.admins.forEach(a=>{ids.add(a.id);ids.add(a.addedBy)});
+  const list=[...ids].filter(Boolean);
+  if(!list.length)return;
+  try{const ps=await S.user.profiles(list);for(const id of list){if(ps[id]&&ps[id].name)S.names[id]=ps[id].name}}catch(e){}
+}
+function editing(){const a=document.activeElement;return a&&$('#main').contains(a)&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)}
+async function schedule(){await loadNames();if(editing()){S.pending=true;return}render()}
+document.addEventListener('focusout',()=>{if(S.pending)setTimeout(()=>{if(!editing()){S.pending=false;render()}},400)});
+
+/* ---------- views ---------- */
+function tabs(){
+  const t=[];
+  if(isAdmin()){t.push(['console','Ticket console',S.tickets.filter(x=>x.status==='pending').length]);if(can('appeals'))t.push(['appeals','Appeals',S.tickets.filter(hasPending).length]);if(can('team'))t.push(['team','Admin team'])}
+  t.push(['new','Submit a ticket'],['mine','My tickets'],['account',person()?'Account':'Sign in / Register']);
+  return t;
+}
+function render(){
+  if(!S.view)S.view=isAdmin()&&S.gotT&&S.gotA?'console':'new';
+  const tb=tabs();
+  if(!tb.find(x=>x[0]===S.view))S.view=tb[0][0];
+  const role=S.owner?'<span class="role adm">IT Manager</span>':adminDoc()?`<span class="role adm">${esc(adminDoc().title||'Admin')}</span>`:'<span class="role">Employee</span>';
+  $('#who').innerHTML=`${esc(S.me.name||'')} ${role}`;
+  $('#nav').innerHTML=tb.map(x=>`<button data-act="view" data-v="${x[0]}" ${S.view===x[0]?'aria-current="page"':''}>${x[1]}${x[2]?`<span class="n">${x[2]}</span>`:''}</button>`).join('');
+  const m=$('#main');
+  if(!S.db){m.innerHTML='<div class="panel empty"><b>Sign in to use BeaconDesk</b>The shared ticket store is only available to signed-in viewers of this page.</div>';return}
+  if(!(S.gotT&&S.gotA&&S.gotP)){m.innerHTML=`<div class="panel empty"><b>${S.err?'Cannot reach the ticket store yet':'Loading tickets'}</b>${S.err?esc(S.err):'One moment.'}</div>`;return}
+  if(S.sel&&get(S.sel)){m.innerHTML=detail(get(S.sel));return}
+  S.sel=null;
+  m.innerHTML=({new:formView,mine:mineView,account:accountView,console:consoleView,appeals:appealsView,team:teamView})[S.view]();
+}
+
+function formView(){
+  const p=person()?{name:person().name,emp:person().emp,pos:person().pos,dept:person().dept}:S.profile;
+  const f=(k,l,ph,d)=>`<div><label class="l" for="f-${k}">${l}</label><input type="text" id="f-${k}" data-d="form:${k}" value="${esc(dv('form:'+k,d||''))}" placeholder="${esc(ph)}" autocomplete="off"></div>`;
+  const cat=dv('form:cat','');
+  return `<div class="panel stack" style="max-width:760px">${person()?'':'<div class="tip"><b>Register first.</b> Add your work email so IT can reach you. <button class="link" data-act="view" data-v="account">Go to Sign in / Register</button></div>'}<div><h2>Submit a ticket</h2><p class="muted" style="margin:6px 0 0">Tell IT who you are and what you need. You can follow progress under My tickets.</p></div>
+  <div class="grid2">${f('name','Full name','e.g. Sara Al-Qahtani',p.name)}${f('emp','ID number','e.g. 104233',p.emp)}${f('pos','Position','e.g. Accountant',p.pos)}${f('dept','Department','e.g. Finance',p.dept)}</div>
+  <div><span class="l label" style="display:block;font-weight:600;font-size:13px;margin-bottom:5px" id="catl">Type of request</span>
+  <div class="grid4" role="radiogroup" aria-labelledby="catl">${CATS.map(c=>`<label class="cat"><input type="radio" name="cat" data-d="form:cat" value="${c[0]}" ${cat===c[0]?'checked':''}><span>${c[1]}</span></label>`).join('')}</div></div>
+  ${f('subject','Subject','One line summary','')}
+  <div><label class="l" for="f-desc">Details <span class="hint">What happened, what you expected, any error message, and since when.</span></label><textarea id="f-desc" data-d="form:desc">${esc(dv('form:desc',''))}</textarea></div>
+  <div class="row"><button class="btn" data-act="submit">Submit ticket</button><span class="muted small">Your ticket starts as Pending until IT picks it up.</span></div></div>`;
+}
+async function submitTicket(){
+  const v=k=>(dv('form:'+k,S.profile[k]||'')+'').trim();
+  const d={name:v('name'),emp:v('emp'),pos:v('pos'),dept:v('dept'),subject:(dv('form:subject','')+'').trim(),desc:(dv('form:desc','')+'').trim(),cat:dv('form:cat','')};
+  if(!S.me.id){toast('You need to be signed in to submit a ticket.',true);return}
+  if(!person()){toast('Register your work email first.',true);S.view='account';render();return}
+  if(!d.name||!d.emp||!d.pos||!d.dept){toast('Fill in your name, ID number, position and department.',true);return}
+  if(!d.cat){toast('Choose the type of request.',true);return}
+  if(!d.subject||!d.desc){toast('Add a subject and describe the issue.',true);return}
+  const d0=new Date(),yy=String(d0.getFullYear()).slice(2)+String(d0.getMonth()+1).padStart(2,'0')+String(d0.getDate()).padStart(2,'0');
+  const ref='BD-'+yy+'-'+Math.random().toString(36).slice(2,7).toUpperCase();
+  const at=nowISO();
+  const doc={ref,createdBy:S.me.id,name:d.name,email:person().email,empId:d.emp,position:d.pos,department:d.dept,category:d.cat,subject:d.subject,description:d.desc,status:'pending',createdAt:at,updatedAt:at,statusChangedAt:at,history:[{status:'pending',at,by:S.me.id,note:'Ticket submitted'}],appeals:[]};
+  try{
+    await S.db.collection('tickets').doc(ref).set(doc);
+    try{localStorage.setItem('beacondesk.profile',JSON.stringify({name:d.name,emp:d.emp,pos:d.pos,dept:d.dept}))}catch(e){}
+    S.profile={name:d.name,emp:d.emp,pos:d.pos,dept:d.dept};
+    ['subject','desc','cat'].forEach(k=>delete S.drafts['form:'+k]);
+    S.view='mine';S.sel=null;render();toast('Ticket '+ref+' submitted');
+  }catch(e){toast('Could not submit the ticket. Try again in a moment.',true)}
+}
+
+function listHTML(rows,admin){
+  if(!rows.length)return `<div class="panel empty"><b>No tickets here</b>${admin?'Requests from employees appear as soon as they are submitted.':'Tickets you submit will be listed here.'}</div>`;
+  return `<div class="tablewrap"><table><thead><tr><th>Ticket</th>${admin?'<th>Requester</th>':''}<th>Type</th><th>Status</th><th>Submitted</th><th>Last status change</th></tr></thead><tbody>${rows.map(t=>`<tr data-id="${esc(t.id)}" tabindex="0"><td><span class="ref">${esc(t.ref)}</span><div>${esc(t.subject)}</div></td>${admin?`<td>${esc(t.name)}<div class="sub">${esc(t.department)} · ID ${esc(t.empId)}</div></td>`:''}<td>${esc(CL[t.category]||t.category)}</td><td>${pill(t.status)}${hasPending(t)?' <span class="pill s-appeal">Appeal</span>':''}</td><td class="num">${fmt(t.createdAt)}</td><td class="num">${fmt(t.statusChangedAt||t.createdAt)}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function mineView(){
+  const rows=S.tickets.filter(t=>t.createdBy===S.me.id);
+  return `<div class="stack"><div><h2>My tickets</h2><p class="muted" style="margin:6px 0 0">Open a ticket to see its history, the IT diagnosis and tips, or to appeal a resolved ticket.</p></div>${listHTML(rows,false)}</div>`;
+}
+function filtered(){
+  const f=S.f,q=f.q.trim().toLowerCase();
+  return S.tickets.filter(t=>(f.status==='all'||(f.status==='appeal'?hasPending(t):t.status===f.status))&&(f.cat==='all'||t.category===f.cat)&&(!q||[t.ref,t.subject,t.name,t.empId,t.department,t.description].join(' ').toLowerCase().includes(q)));
+}
+function consoleView(){
+  const n=s=>S.tickets.filter(t=>t.status===s).length;
+  const chip=(s,l)=>`<button class="chip" data-act="filter" data-s="${s}" aria-pressed="${S.f.status===s}">${s in SL?`<span class="dot s-${s}"></span>`:''}${l}<b>${s==='all'?S.tickets.length:s==='appeal'?S.tickets.filter(hasPending).length:n(s)}</b></button>`;
+  return `<div class="stack"><div class="dhead"><div><h2>Ticket console</h2><p class="muted" style="margin:6px 0 0">Every employee ticket, newest first. Select one to work on it.</p></div></div>
+  <div class="chips">${chip('all','All')}${STATUSES.map(s=>chip(s[0],s[1])).join('')}${chip('appeal','Appeals')}</div>
+  <div class="grid2"><div><label class="l" for="q">Search</label><input type="text" id="q" value="${esc(S.f.q)}" placeholder="Ticket no., name, ID number, department, keyword"></div>
+  <div><label class="l" for="cf">Type</label><select id="cf"><option value="all">All types</option>${CATS.map(c=>`<option value="${c[0]}" ${S.f.cat===c[0]?'selected':''}>${c[1]}</option>`).join('')}</select></div></div>
+  <div id="list">${listHTML(filtered(),true)}</div></div>`;
+}
+function appealsView(){
+  const p=S.tickets.filter(hasPending),done=S.tickets.filter(t=>{const a=lastAppeal(t);return a&&a.status!=='pending'}).slice(0,12);
+  const card=t=>{const a=lastAppeal(t),j=a.judgments||[],v=j.filter(x=>x.verdict==='valid').length;
+    return `<div class="panel" style="padding:16px"><div class="dhead"><div><span class="ref">${esc(t.ref)}</span> · ${esc(t.name)}<div><b>${esc(t.subject)}</b></div></div>${a.status==='pending'?'<span class="pill s-appeal">Awaiting decision</span>':`<span class="pill ${a.status==='approved'?'s-resolved':'s-hold'}">${a.status==='approved'?'Approved':'Rejected'}</span>`}</div>
+    <p class="pre muted" style="margin:8px 0">${esc(a.reason)}</p><div class="row"><span class="small muted">Appealed ${fmt(a.at)}${a.status==='pending'?` · ${v} valid, ${j.length-v} not valid so far`:` · decided ${fmt(a.decidedAt)}`}</span><button class="btn sm ghost" data-act="open" data-id="${esc(t.id)}">Open</button></div></div>`};
+  return `<div class="stack"><div><h2>Reopen appeals</h2><p class="muted" style="margin:6px 0 0">Employees can appeal a resolved ticket. Reviewers record a judgment, then decide.</p></div>
+  ${p.length?p.map(card).join(''):'<div class="panel empty"><b>No appeals waiting</b>Appeals from employees show up here.</div>'}
+  ${done.length?`<h3>Recently decided</h3>${done.map(card).join('')}`:''}</div>`;
+}
+
+/* ---------- ticket detail ---------- */
+function readRes(id,t){const r=t.resolution||{};const g=k=>(dv(`res:${id}:${k}`,r[k]||'')+'').trim();return{issue:g('issue'),cause:g('cause'),explanation:g('explanation'),tips:g('tips')}}
+function detail(t){
+  const admin=isAdmin(),mine=t.createdBy===S.me.id,la=lastAppeal(t),pend=hasPending(t),r=t.resolution;
+  const ta=(k,l,h)=>`<div><label class="l" for="r-${k}">${l} <span class="hint">${h}</span></label><textarea id="r-${k}" data-d="res:${esc(t.id)}:${k}">${esc(dv(`res:${t.id}:${k}`,(r&&r[k])||''))}</textarea></div>`;
+  let main=`<div class="panel"><h3>Issue description</h3><p class="pre" style="margin:8px 0 0">${esc(t.description)}</p></div>`;
+  if(admin&&can('status')){
+    main+=`<div class="panel stack"><h3>Ticket status</h3><div class="chips">${STATUSES.map(s=>`<button class="chip" data-act="status" data-id="${esc(t.id)}" data-s="${s[0]}" aria-pressed="${t.status===s[0]}" ${t.status===s[0]?'disabled':''}><span class="dot s-${s[0]}"></span>${s[1]}</button>`).join('')}</div>
+    <div><label class="l" for="note">Note for this change <span class="hint">Optional. Shown in the ticket history.</span></label><input type="text" id="note" data-d="note:${esc(t.id)}" value="${esc(dv('note:'+t.id,''))}"></div>
+    <p class="muted small" style="margin:0">Moving to Resolved needs the correct issue and the reason filled in below.</p></div>`;
+  }else if(admin){main+=`<div class="panel muted small">You can view this ticket but your role cannot change its status.</div>`}
+  if(admin&&can('resolve')){
+    main+=`<div class="panel stack"><div><h3>Resolution record</h3><p class="muted small" style="margin:4px 0 0">The employee sees this once the ticket is saved with it, so write it for them.</p></div>
+    ${ta('issue','Correct issue','What the problem actually was.')}${ta('cause','Reason it happened','Root cause.')}${ta('explanation','Explanation','What was done to fix it.')}${ta('tips','Tips to avoid repetition','What the employee or IT can do so it does not come back.')}
+    <div class="row"><button class="btn" data-act="saveRes" data-id="${esc(t.id)}">Save resolution record</button>${r?`<span class="small muted">Last saved ${fmt(r.at)} by ${esc(nameOf(r.by,t))}</span>`:''}</div></div>`;
+  }else if(r&&(r.issue||r.cause)){
+    main+=`<div class="panel res"><h3>What IT found</h3><h4>Correct issue</h4><div class="pre">${esc(r.issue)}</div><h4>Reason it happened</h4><div class="pre">${esc(r.cause)}</div>${r.explanation?`<h4>Explanation</h4><div class="pre">${esc(r.explanation)}</div>`:''}${r.tips?`<div class="tip" style="margin-top:16px"><b>How to avoid this next time</b><div class="pre">${esc(r.tips)}</div></div>`:''}</div>`;
+  }
+  if(admin&&can('resolve')===false&&r&&(r.issue||r.cause)){}
+  /* appeals */
+  const ap=(t.appeals||[]).map((a,i)=>{
+    const last=i===(t.appeals.length-1),j=a.judgments||[];
+    const myj=j.find(x=>x.by===S.me.id);
+    let h=`<div class="appeal stack" style="gap:10px"><div class="dhead"><b>Appeal ${i+1}</b>${a.status==='pending'?'<span class="pill s-appeal">Awaiting decision</span>':`<span class="pill ${a.status==='approved'?'s-resolved':'s-hold'}">${a.status==='approved'?'Approved, ticket reopened':'Rejected'}</span>`}</div>
+    <div class="pre">${esc(a.reason)}</div><div class="small muted">Sent ${fmt(a.at)} by ${esc(nameOf(a.by,t))}</div>`;
+    if(admin&&can('appeals')){
+      h+=j.length?`<div class="stack" style="gap:8px">${j.map(x=>`<div><span class="verdict v-${x.verdict}">${x.verdict==='valid'?'Valid':'Not valid'}</span> <b>${esc(nameOf(x.by,t))}</b> <span class="small muted">${fmt(x.at)}</span><div class="pre">${esc(x.note)}</div></div>`).join('')}</div>`:'<div class="small muted">No judgments recorded yet.</div>';
+      if(a.status==='pending'&&last){
+        h+=`<div><label class="l" for="jn">Your judgment <span class="hint">${myj?'You already judged this. Saving again replaces it.':'Say whether the reason is valid and why.'}</span></label><textarea id="jn" data-d="judge:${esc(t.id)}" style="min-height:70px">${esc(dv('judge:'+t.id,''))}</textarea></div>
+        <div class="row"><button class="btn sm ghost" data-act="judge" data-id="${esc(t.id)}" data-v="valid">Mark valid</button><button class="btn sm ghost" data-act="judge" data-id="${esc(t.id)}" data-v="invalid">Mark not valid</button></div>
+        <div><label class="l" for="dn">Decision note <span class="hint">Sent to the employee. Required to reject.</span></label><textarea id="dn" data-d="decide:${esc(t.id)}" style="min-height:70px">${esc(dv('decide:'+t.id,''))}</textarea></div>
+        <div class="row"><button class="btn sm" data-act="decide" data-id="${esc(t.id)}" data-v="approved">Approve and reopen</button><button class="btn sm warn" data-act="decide" data-id="${esc(t.id)}" data-v="rejected">Reject appeal</button></div>`;
+      }
+    }
+    if(a.status!=='pending')h+=`<div class="small"><b>Decision</b> by ${esc(nameOf(a.decidedBy,t))} on ${fmt(a.decidedAt)}${a.decisionNote?`<div class="pre">${esc(a.decisionNote)}</div>`:''}</div>`;
+    return h+'</div>';
+  }).join('');
+  let apSec='';
+  if(ap||(mine&&t.status==='resolved'))apSec=`<div class="panel stack"><h3>Reopen appeals</h3>${ap}`;
+  if(mine&&t.status==='resolved'&&!pend){
+    apSec=(apSec||`<div class="panel stack"><h3>Reopen appeals</h3>`)+`<div><label class="l" for="ar">Ask IT to reopen this ticket <span class="hint">Explain why the issue is not solved. IT reviews every appeal.</span></label><textarea id="ar" data-d="appeal:${esc(t.id)}">${esc(dv('appeal:'+t.id,''))}</textarea></div><div><button class="btn" data-act="appeal" data-id="${esc(t.id)}">Send appeal</button></div>`;
+  }
+  if(apSec)apSec+='</div>';
+  const side=`<div class="panel stack"><h3>Requester</h3><dl><dt>Name</dt><dd>${esc(t.name)}</dd>${admin&&t.email?`<dt>Email</dt><dd>${esc(t.email)}</dd>`:''}<dt>ID number</dt><dd>${esc(t.empId)}</dd><dt>Position</dt><dd>${esc(t.position)}</dd><dt>Department</dt><dd>${esc(t.department)}</dd><dt>Type</dt><dd>${esc(CL[t.category]||t.category)}</dd></dl></div>
+  <div class="panel stack"><h3>Dates</h3><dl><dt>Submitted</dt><dd class="num">${fmt(t.createdAt)}</dd><dt>Status changed</dt><dd class="num">${fmt(t.statusChangedAt||t.createdAt)}</dd></dl></div>
+  <div class="panel stack"><h3>History</h3><ul class="tl">${(t.history||[]).slice().reverse().map(h=>`<li><span class="dot s-${esc(h.status)}"></span><div><b>${esc(SL[h.status]||h.status)}</b><div class="t">${fmt(h.at)} · ${esc(nameOf(h.by,t))}</div>${h.note?`<div class="pre small">${esc(h.note)}</div>`:''}</div></li>`).join('')}</ul></div>`;
+  return `<div class="stack"><div><button class="link" data-act="back">← Back to tickets</button></div>
+  <div class="dhead"><div><span class="ref">${esc(t.ref)}</span><h2>${esc(t.subject)}</h2></div><div class="row">${pill(t.status)}${pend?'<span class="pill s-appeal">Appeal pending</span>':''}</div></div>
+  <div class="dgrid"><div class="stack">${main}${apSec}</div><div class="stack">${side}</div></div></div>`;
+}
+
+async function mutate(id,fn){
+  const ref=S.db.collection('tickets').doc(id);
+  const snap=await ref.get();if(!snap.exists)throw new Error('missing');
+  const patch=fn(snap.data());
+  await ref.update(patch);
+}
+async function changeStatus(id,s){
+  const t=get(id);if(!t||!can('status')||t.status===s)return;
+  let res=null;
+  if(s==='resolved'){
+    const r=can('resolve')?readRes(id,t):(t.resolution||{});
+    if(!r.issue||!r.cause){toast('Fill in the correct issue and the reason before resolving.',true);return}
+    res={issue:r.issue,cause:r.cause,explanation:r.explanation||'',tips:r.tips||'',by:S.me.id,at:nowISO()};
+  }
+  const note=(dv('note:'+id,'')+'').trim();
+  try{
+    await mutate(id,cur=>{const at=nowISO();const p={status:s,statusChangedAt:at,updatedAt:at,history:[...(cur.history||[]),{status:s,at,by:S.me.id,note}]};if(res)p.resolution=res;return p});
+    delete S.drafts['note:'+id];toast('Status changed to '+SL[s]);
+  }catch(e){toast('Could not change the status. Try again.',true)}
+}
+async function saveRes(id){
+  const t=get(id);if(!t||!can('resolve'))return;
+  const r=readRes(id,t);
+  if(!r.issue&&!r.cause&&!r.explanation&&!r.tips){toast('Write something before saving.',true);return}
+  try{await mutate(id,()=>({resolution:{...r,by:S.me.id,at:nowISO()},updatedAt:nowISO()}));toast('Resolution record saved')}catch(e){toast('Could not save. Try again.',true)}
+}
+async function sendAppeal(id){
+  const reason=(dv('appeal:'+id,'')+'').trim();
+  if(reason.length<10){toast('Explain why the issue is not solved (at least a sentence).',true);return}
+  try{await mutate(id,cur=>{const l=(cur.appeals||[]).slice(-1)[0];if(cur.status!=='resolved'||(l&&l.status==='pending'))throw new Error('x');return{appeals:[...(cur.appeals||[]),{id:'a'+Date.now().toString(36),reason,at:nowISO(),by:S.me.id,status:'pending',judgments:[]}],updatedAt:nowISO()}});
+    delete S.drafts['appeal:'+id];toast('Appeal sent to IT')}catch(e){toast('Could not send the appeal.',true)}
+}
+async function judge(id,v){
+  if(!can('appeals'))return;
+  const note=(dv('judge:'+id,'')+'').trim();
+  if(!note){toast('Add a short reason for your judgment.',true);return}
+  try{await mutate(id,cur=>{const a=[...(cur.appeals||[])],i=a.length-1;if(i<0||a[i].status!=='pending')throw new Error('x');a[i]={...a[i],judgments:[...(a[i].judgments||[]).filter(j=>j.by!==S.me.id),{by:S.me.id,verdict:v,note,at:nowISO()}]};return{appeals:a,updatedAt:nowISO()}});
+    delete S.drafts['judge:'+id];toast('Judgment recorded')}catch(e){toast('Could not record the judgment.',true)}
+}
+async function decide(id,v){
+  if(!can('appeals'))return;
+  const note=(dv('decide:'+id,'')+'').trim();
+  if(v==='rejected'&&!note){toast('Add a decision note so the employee knows why.',true);return}
+  try{await mutate(id,cur=>{const a=[...(cur.appeals||[])],i=a.length-1;if(i<0||a[i].status!=='pending')throw new Error('x');const at=nowISO();
+      a[i]={...a[i],status:v,decidedBy:S.me.id,decidedAt:at,decisionNote:note};
+      const p={appeals:a,updatedAt:at};
+      if(v==='approved'){p.status='opened';p.statusChangedAt=at;p.history=[...(cur.history||[]),{status:'opened',at,by:S.me.id,note:'Reopened after approved appeal'+(note?': '+note:'')}]}
+      return p});
+    delete S.drafts['decide:'+id];toast(v==='approved'?'Appeal approved, ticket reopened':'Appeal rejected')}catch(e){toast('Could not save the decision.',true)}
+}
+
+/* ---------- account ---------- */
+function accountView(){
+  const p=person();
+  const f=(k,l,ph,d)=>`<div><label class="l" for="a-${k}">${l}</label><input type="text" id="a-${k}" data-d="acc:${k}" value="${esc(dv('acc:'+k,(p&&p[k])||d||''))}" placeholder="${esc(ph)}" autocomplete="${k==='email'?'email':'off'}" ${k==='email'?'inputmode="email"':''}></div>`;
+  return `<div class="panel stack" style="max-width:760px"><div><h2>${p?'Your account':'Sign in and register'}</h2>
+  <p class="muted" style="margin:6px 0 0">You are signed in as <b>${esc(S.me.name||'a BeaconDesk user')}</b>. ${p?'Your work email is registered.':'Register your work email to start submitting tickets.'}</p></div>
+  <div class="grid2">${f('name','Full name','e.g. Sara Al-Qahtani',S.me.name)}${f('email','Work email','name@company.com','')}${f('emp','ID number','e.g. 104233','')}${f('pos','Position','e.g. Accountant','')}${f('dept','Department','e.g. Finance','')}</div>
+  <div class="row"><button class="btn" data-act="saveAccount">${p?'Save details':'Register'}</button>${p?`<span class="small muted">Registered ${fmt(p.registeredAt)}</span>`:''}</div>
+  <p class="muted small" style="margin:0">Sign-in uses your claude.ai account, so there is no separate password. Your email and details are saved with your tickets and are visible to people who can open this page.</p></div>`;
+}
+async function saveAccount(){
+  if(!S.me.id)return;
+  const p=person(),g=(k,d)=>(dv('acc:'+k,(p&&p[k])||d||'')+'').trim();
+  const d={name:g('name',S.me.name),email:g('email'),emp:g('emp'),pos:g('pos'),dept:g('dept')};
+  if(!d.name||!d.emp||!d.pos||!d.dept){toast('Fill in your name, ID number, position and department.',true);return}
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.email)){toast('Enter a valid work email address.',true);return}
+  try{await S.db.collection('people').doc(S.me.id).set({...d,registeredAt:(p&&p.registeredAt)||nowISO(),updatedAt:nowISO()});
+    Object.keys(S.drafts).filter(k=>k.startsWith('acc:')).forEach(k=>delete S.drafts[k]);
+    toast(p?'Details saved':'Registered. You can submit tickets now.');if(!p){S.view='new'}render()}catch(e){toast('Could not save your details.',true)}
+}
+function alerts(next){
+  const first=S.seen===null,seen=S.seen||{},out=[];
+  next.forEach(t=>{
+    const la=lastAppeal(t),pa=hasPending(t)?la.id:'',prev=seen[t.id];
+    if(!first){
+      if(!prev){if(isAdmin()&&t.createdBy!==S.me.id)out.push('New ticket '+t.ref+' from '+t.name)}
+      else{
+        if(isAdmin()&&pa&&pa!==prev.pa)out.push('New appeal on '+t.ref+' from '+t.name);
+        const h=(t.history||[]).slice(-1)[0];
+        if(t.createdBy===S.me.id&&t.status!==prev.status&&h&&h.by!==S.me.id)out.push(t.ref+' is now '+SL[t.status])
+      }
+    }
+    seen[t.id]={status:t.status,pa};
+  });
+  S.seen=seen;
+  if(out.length)toast(out.join(' · '));
+}
+
+/* ---------- admin team ---------- */
+function permGrid(prefix,cur){
+  return `<div class="perms">${PERMS.map(p=>{const dis=!S.owner&&!can(p[0]);return `<label class="chk"><input type="checkbox" data-d="${prefix}:${p[0]}" ${dv(prefix+':'+p[0],!!cur[p[0]])?'checked':''} ${dis?'disabled':''}><span>${p[1]}</span></label>`}).join('')}</div>
+  <div class="row small"><span class="muted">Presets</span><button class="btn sm ghost" data-act="preset" data-pre="agent" data-prefix="${prefix}">Help-desk agent</button><button class="btn sm ghost" data-act="preset" data-pre="senior" data-prefix="${prefix}">Senior engineer</button><button class="btn sm ghost" data-act="preset" data-pre="lead" data-prefix="${prefix}">Team lead</button></div>`;
+}
+function readPerms(prefix,cur){const o={};PERMS.forEach(p=>{o[p[0]]=!!dv(prefix+':'+p[0],!!cur[p[0]]);if(!S.owner&&!can(p[0]))o[p[0]]=!!cur[p[0]]});return o}
+function resultsHTML(){
+  const have=new Set(S.admins.map(a=>a.id));
+  const r=S.results.filter(p=>!have.has(p.id)&&p.id!==S.me.id);
+  return r.length?r.map(p=>`<div class="row" style="justify-content:space-between"><span>${esc(p.name)}</span><button class="btn sm ghost" data-act="pick" data-id="${esc(p.id)}" data-name="${esc(p.name)}">Select</button></div>`).join(''):'<span class="muted small">Type a name. Only people in your organization who can open this page appear.</span>';
+}
+function teamView(){
+  const rows=S.admins.map(a=>{
+    const editable=can('team')&&(S.owner||!(a.perms&&a.perms.team));
+    const pre='perm:'+a.id;
+    return `<div class="panel admrow"><div class="dhead"><div><b>${esc(S.names[a.id]||'Admin')}</b><div class="small muted">${esc(a.title||'Admin')} · added ${fmt(a.addedAt)}</div></div>${editable?`<div class="row"><button class="btn sm" data-act="savePerms" data-id="${esc(a.id)}">Save changes</button><button class="btn sm warn" data-act="removeAdmin" data-id="${esc(a.id)}">Remove</button></div>`:'<span class="small muted">Only the IT Manager can change team managers</span>'}</div>
+    ${editable?permGrid(pre,a.perms||{}):`<div class="chips">${PERMS.filter(p=>a.perms&&a.perms[p[0]]).map(p=>`<span class="pill s-opened">${p[1]}</span>`).join('')||'<span class="small muted">View tickets only</span>'}</div>`}</div>`}).join('');
+  const add=S.pick?`<div class="panel stack"><h3>New admin: ${esc(S.pick.name)}</h3><div><label class="l" for="at">Job title</label><input type="text" id="at" data-d="team:title" value="${esc(dv('team:title',''))}" placeholder="e.g. Help-desk agent"></div>
+    <div><span class="l" style="display:block;font-weight:600;font-size:13px;margin-bottom:6px">Authority</span>${permGrid('team:new',{})}<p class="muted small" style="margin:8px 0 0">Every admin can view all tickets. You can only grant authority you hold yourself.</p></div>
+    <div class="row"><button class="btn" data-act="createAdmin">Create admin</button><button class="btn ghost" data-act="cancelPick">Cancel</button></div></div>`
+    :`<div class="panel stack"><h3>Add an admin</h3><div><label class="l" for="team-q">Find a colleague</label><input type="text" id="team-q" placeholder="Search by name" autocomplete="off"></div><div id="results" class="stack" style="gap:8px">${resultsHTML()}</div></div>`;
+  return `<div class="stack"><div><h2>Admin team</h2><p class="muted" style="margin:6px 0 0">Choose who can work tickets and what each person is allowed to do.</p></div>
+  <div class="panel"><div class="dhead"><div><b>${S.owner?esc(S.me.name||'You'):'IT Manager'}</b><div class="small muted">IT Manager · account owner</div></div><span class="pill s-resolved">Full authority</span></div></div>
+  ${rows||'<div class="panel empty"><b>No other admins yet</b>Add colleagues below and set what they can do.</div>'}${can('team')?add:''}</div>`;
+}
+async function runSearch(q){
+  if(!S.user||!S.user.search){S.results=[];return}
+  try{S.results=await S.user.search(q)||[]}catch(e){S.results=[]}
+  const el=$('#results');if(el)el.innerHTML=resultsHTML();
+}
+async function createAdmin(){
+  if(!S.pick||!can('team'))return;
+  const perms=readPerms('team:new',{});
+  try{await S.db.collection('admins').doc(S.pick.id).set({title:(dv('team:title','')+'').trim()||'Admin',perms,addedBy:S.me.id,addedAt:nowISO()});
+    Object.keys(S.drafts).filter(k=>k.startsWith('team:')).forEach(k=>delete S.drafts[k]);toast(S.pick.name+' is now an admin');S.pick=null;S.results=[];render()}catch(e){toast('Could not create the admin.',true)}
+}
+
+/* ---------- events ---------- */
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset&&t.dataset.d){S.drafts[t.dataset.d]=t.type==='checkbox'?t.checked:t.value;return}
+  if(t.id==='q'){S.f.q=t.value;$('#list').innerHTML=listHTML(filtered(),true)}
+  if(t.id==='team-q')runSearch(t.value);
+});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.id==='cf'){S.f.cat=t.value;render()}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches&&e.target.matches('tr[data-id]')){S.sel=e.target.dataset.id;render();scrollTo(0,0)}});
+document.addEventListener('click',async e=>{
+  const row=e.target.closest('tr[data-id]');
+  if(row){S.sel=row.dataset.id;render();scrollTo(0,0);return}
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const d=b.dataset,id=d.id;
+  switch(d.act){
+    case 'view':S.view=d.v;S.sel=null;render();break;
+    case 'open':S.sel=id;render();scrollTo(0,0);break;
+    case 'back':S.sel=null;render();break;
+    case 'filter':S.f.status=d.s;render();break;
+    case 'submit':submitTicket();break;
+    case 'saveAccount':saveAccount();break;
+    case 'status':changeStatus(id,d.s);break;
+    case 'saveRes':saveRes(id);break;
+    case 'appeal':sendAppeal(id);break;
+    case 'judge':judge(id,d.v);break;
+    case 'decide':decide(id,d.v);break;
+    case 'pick':S.pick={id,name:d.name};render();break;
+    case 'cancelPick':S.pick=null;render();break;
+    case 'createAdmin':createAdmin();break;
+    case 'preset':{PERMS.forEach(p=>{if(S.owner||can(p[0]))S.drafts[d.prefix+':'+p[0]]=PRESETS[d.pre].includes(p[0])});render();break}
+    case 'savePerms':{const a=S.admins.find(x=>x.id===id);if(!a||!can('team'))break;
+      try{await S.db.collection('admins').doc(id).update({perms:readPerms('perm:'+id,a.perms||{})});toast('Authority updated')}catch(x){toast('Could not save.',true)}break}
+    case 'removeAdmin':{if(!can('team'))break;
+      if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Click again to confirm';break}
+      try{await S.db.collection('admins').doc(id).delete();toast('Admin removed')}catch(x){toast('Could not remove.',true)}break}
+  }
+});
+
+/* ---------- boot ---------- */
+(async()=>{
+  render();
+  try{S.user=await window.claude?.use('user')}catch(e){}
+  try{S.db=await window.claude?.use('db')}catch(e){}
+  if(S.user){try{S.me=await S.user.me();S.owner=await S.user.isOwner()}catch(e){}}
+  if(!S.db){render();return}
+  const timer=setTimeout(()=>{S.err='Still waiting for the shared store. Check your connection.';render()},10000);
+  const fail=e=>{S.err='The store returned an error ('+(e&&e.code||'unknown')+').';render()};
+  S.db.collection('tickets').orderBy('createdAt','desc').onSnapshot(s=>{const nx=s.docs.map(d=>({id:d.id,...d.data()}));if(S.gotA)alerts(nx);S.tickets=nx;S.gotT=true;clearTimeout(timer);S.err='';schedule()},fail);
+  S.db.collection('admins').onSnapshot(s=>{S.admins=s.docs.map(d=>({id:d.id,...d.data()}));S.gotA=true;if(S.seen===null&&S.gotT)alerts(S.tickets);schedule()},fail);
+  S.db.collection('people').onSnapshot(s=>{S.people=s.docs.map(d=>({id:d.id,...d.data()}));S.gotP=true;schedule()},fail);
+})();
+</script>
+
+</body></html>
